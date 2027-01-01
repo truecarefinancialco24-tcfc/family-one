@@ -71,7 +71,7 @@ export function MyProfileView({
   const coverRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
 
-  const [showQuickFamily, setShowQuickFamily] = useState<'father' | 'mother' | 'spouse' | 'child' | null>(null);
+  const [showQuickFamily, setShowQuickFamily] = useState<'father' | 'mother' | 'sibling' | 'spouse' | 'child' | null>(null);
   const [relName, setRelName] = useState('');
   const [relMiddleName, setRelMiddleName] = useState('');
   const [relSuffix, setRelSuffix] = useState('');
@@ -105,6 +105,14 @@ export function MyProfileView({
   const mother = myMember?.motherId ? byId.get(myMember.motherId) : undefined;
   const spouses = myMember
     ? (myMember.spouseIds || []).map((id) => byId.get(id)).filter(Boolean) as FamilyMember[]
+    : [];
+  const siblings = myMember
+    ? members.filter(
+        (m) =>
+          m.id !== myMember.id &&
+          ((myMember.fatherId && m.fatherId === myMember.fatherId) ||
+            (myMember.motherId && m.motherId === myMember.motherId))
+      )
     : [];
   const children = myMember
     ? members.filter((m) => m.fatherId === myMember.id || m.motherId === myMember.id)
@@ -175,8 +183,18 @@ export function MyProfileView({
         birthDate: relBirthDate || undefined,
         isLiving: relIsLiving,
         generation: estGen,
-        fatherId: showQuickFamily === 'child' && myMember.gender !== 'female' ? myMember.id : undefined,
-        motherId: showQuickFamily === 'child' && myMember.gender === 'female' ? myMember.id : undefined,
+        fatherId:
+          showQuickFamily === 'child' && myMember.gender !== 'female'
+            ? myMember.id
+            : showQuickFamily === 'sibling'
+            ? myMember.fatherId
+            : undefined,
+        motherId:
+          showQuickFamily === 'child' && myMember.gender === 'female'
+            ? myMember.id
+            : showQuickFamily === 'sibling'
+            ? myMember.motherId
+            : undefined,
         spouseIds: showQuickFamily === 'spouse' ? [myMember.id] : [],
         branchName: myMember.branchName,
         currentLocation: relLocation.trim() || myMember.currentLocation,
@@ -186,6 +204,13 @@ export function MyProfileView({
         targetId,
         myMember.gender === 'female' ? { motherId: myMember.id } : { fatherId: myMember.id }
       );
+    } else if (showQuickFamily === 'sibling') {
+      const sibPatch: Partial<FamilyMember> = {};
+      if (myMember.fatherId) sibPatch.fatherId = myMember.fatherId;
+      if (myMember.motherId) sibPatch.motherId = myMember.motherId;
+      if (Object.keys(sibPatch).length > 0) {
+        onUpdateMember(targetId, sibPatch);
+      }
     }
 
     if (showQuickFamily === 'father') {
@@ -470,6 +495,42 @@ export function MyProfileView({
           ))}
         </div>
 
+        {/* Siblings (Mga Igsoon) */}
+        <div className="rounded-xl border border-[#232a3b] bg-[#0b0e15] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase text-amber-300">
+              Siblings ({siblings.length})
+            </span>
+            <button
+              onClick={() => setShowQuickFamily('sibling')}
+              className="text-[11px] font-semibold text-[#e5b454] hover:underline"
+            >
+              + Add Sibling
+            </button>
+          </div>
+          {siblings.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {siblings.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => onSelectMember(s)}
+                  className="flex items-center gap-2 rounded-lg bg-[#141926] px-2.5 py-2 text-left hover:border-[#e5b454]/40 border border-transparent"
+                >
+                  <Avatar member={s} size="xs" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-white">{getDisplayName(s)}</p>
+                    <p className="text-[10px] text-slate-400">Gen {s.generation}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500">
+              No siblings linked yet. Add your father/mother first so siblings auto-link!
+            </p>
+          )}
+        </div>
+
         {/* Spouse */}
         <div className="rounded-xl border border-[#232a3b] bg-[#0b0e15] p-3">
           <div className="flex items-center justify-between mb-2">
@@ -672,7 +733,7 @@ export function MyProfileView({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div className={showQuickFamily === 'child' || showQuickFamily === 'spouse' ? '' : 'col-span-2'}>
+                  <div className={showQuickFamily === 'child' || showQuickFamily === 'spouse' || showQuickFamily === 'sibling' ? '' : 'col-span-2'}>
                     <label className="mb-1 block text-[11px] text-slate-400">
                       Current Location / Origin
                     </label>
@@ -683,7 +744,7 @@ export function MyProfileView({
                       className="w-full rounded-xl border border-[#2a3347] bg-[#0b0e15] px-3 py-2 text-sm text-white focus:border-[#e5b454] focus:outline-none"
                     />
                   </div>
-                  {(showQuickFamily === 'child' || showQuickFamily === 'spouse') && (
+                  {(showQuickFamily === 'child' || showQuickFamily === 'spouse' || showQuickFamily === 'sibling') && (
                     <div>
                       <label className="mb-1 block text-[11px] text-slate-400">
                         Gender
