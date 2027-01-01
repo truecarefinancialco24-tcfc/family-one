@@ -44,16 +44,30 @@ jobs:
           npm install
           npm run build
 
+      - name: Render FamilyOne Gold Crest PNG Icon & Splash
+        run: |
+          mkdir -p resources
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin imagemagick > /dev/null
+          rsvg-convert -w 1024 -h 1024 public/icon.svg -o resources/icon-only.png
+          cp resources/icon-only.png resources/icon-foreground.png
+          convert -size 1024x1024 xc:'#090b10' resources/icon-background.png
+          convert -size 2732x2732 xc:'#090b10' \( resources/icon-only.png -resize 640x640 \) -gravity center -composite resources/splash.png
+          ls -lh resources/
+
       - name: Install Capacitor & Asset Generator
         run: |
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3 --legacy-peer-deps
 
       - name: Initialize Capacitor Android Project
         run: |
           npx cap add android
           npx cap sync android
-          sed -i 's/versionCode 1/versionCode 10/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.0.0"/' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 11/' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.1"/' android/app/build.gradle
+
+      - name: Generate FamilyOne Launcher Icons & Splash Screen
+        run: |
+          npx capacitor-assets generate --android --iconBackgroundColor '#090b10' --splashBackgroundColor '#090b10'
 
       - name: Configure Android Permissions
         run: |
@@ -124,16 +138,19 @@ jobs:
       - name: Publish FamilyOne-Android.apk to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-android
-          name: FamilyOne Standalone Android App (v1.0.0)
+          tag_name: v1.0.1-android
+          name: FamilyOne Standalone Android App (v1.0.1)
+          draft: false
+          make_latest: 'true'
           body: |
-            ### FamilyOne — All-in-One Family Tree App (Standalone Android APK v1.0.0)
-            Direct standalone Android app — **no Google Chrome browser needed!**
+            ### FamilyOne — All-in-One Family Tree App (v1.0.1)
+            - ✨ **New Official FamilyOne Gold Crest App Icon & Dark Splash Screen!**
+            - ☁️ **Connected to live Cloudflare D1 cloud database** (instant sync across PC & phones!)
+            - Direct standalone Android app — **no Google Chrome browser needed!**
 
-            **How to Install on Android:**
+            **How to Update on Android:**
             1. Download **`FamilyOne-Android.apk`** below.
-            2. Tap the downloaded file and tap **Allow from this source** if Android asks.
-            3. Tap **Install** and open **FamilyOne** directly from your Home Screen!
+            2. Tap the file to install/update over the old version (or uninstall the old one first if Android asks).
           files: FamilyOne-Android.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

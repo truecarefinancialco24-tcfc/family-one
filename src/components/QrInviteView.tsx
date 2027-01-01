@@ -22,9 +22,13 @@ interface QrInviteViewProps {
 export function QrInviteView({ lang, clan, onUpdatePasscode }: QrInviteViewProps) {
   const isCeb = lang === 'ceb';
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [apkQrDataUrl, setApkQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [pinInput, setPinInput] = useState(clan.passcode || '');
   const [pinNotice, setPinNotice] = useState('');
+
+  const apkDownloadUrl =
+    'https://github.com/truecarefinancialco24-tcfc/family-one/releases/latest/download/FamilyOne-Android.apk';
 
   // Uses the live domain when deployed, or current origin in dev
   const origin =
@@ -49,6 +53,19 @@ export function QrInviteView({ lang, clan, onUpdatePasscode }: QrInviteViewProps
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(''));
   }, [inviteUrl]);
+
+  useEffect(() => {
+    QRCode.toDataURL(apkDownloadUrl, {
+      width: 420,
+      margin: 2,
+      color: {
+        dark: '#090b10',
+        light: '#ffffff',
+      },
+    })
+      .then((url) => setApkQrDataUrl(url))
+      .catch(() => setApkQrDataUrl(''));
+  }, []);
 
   const handleCopy = async () => {
     try {
@@ -223,6 +240,44 @@ export function QrInviteView({ lang, clan, onUpdatePasscode }: QrInviteViewProps
             </button>
           )}
         </form>
+
+        {/* Direct Android APK QR Code */}
+        <div className="rounded-2xl border border-emerald-500/30 bg-[#0d1914] p-5 flex flex-col sm:flex-row items-center gap-4">
+          <div className="shrink-0 rounded-xl bg-white p-2.5 shadow-lg">
+            {apkQrDataUrl ? (
+              <img
+                src={apkQrDataUrl}
+                alt="FamilyOne Android APK QR"
+                className="h-28 w-28"
+              />
+            ) : (
+              <div className="h-28 w-28 flex items-center justify-center text-[10px] text-slate-500">
+                QR...
+              </div>
+            )}
+          </div>
+          <div className="flex-1 text-center sm:text-left space-y-2">
+            <span className="inline-block rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+              Android Standalone APK
+            </span>
+            <h3 className="text-sm font-bold text-white">
+              Direct Install QR (No Chrome Needed!)
+            </h3>
+            <p className="text-[11px] text-slate-300">
+              Scan this QR to download <strong>FamilyOne-Android.apk</strong> directly (not a
+              ZIP file).
+            </p>
+            <a
+              href={apkDownloadUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-500"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download .APK Direct
+            </a>
+          </div>
+        </div>
 
         {/* How to install on phones */}
         <div className="rounded-2xl border border-[#232a3b] bg-[#11151f] p-6 space-y-3">

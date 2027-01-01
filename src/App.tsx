@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   GitFork,
@@ -63,6 +63,7 @@ import { ChatView } from './components/ChatView';
 import { FundView } from './components/FundView';
 import { FamilyPinGate } from './components/FamilyPinGate';
 import { FamilyOneLogo } from './components/FamilyOneLogo';
+import { InstallAppModal } from './components/InstallAppModal';
 import { CreateClanModal } from './components/CreateClanModal';
 import { MemberModal } from './components/MemberModal';
 import { MemberDetailDrawer } from './components/MemberDetailDrawer';
@@ -89,6 +90,7 @@ export default function App() {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [showCreateClanModal, setShowCreateClanModal] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
   const [defaultParent, setDefaultParent] = useState<
     { type: 'father' | 'mother'; id: string } | undefined
@@ -96,6 +98,55 @@ export default function App() {
   const [checkerInitialA, setCheckerInitialA] = useState<string | undefined>(undefined);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [unlockedClanIds, setUnlockedClanIds] = useState<Record<string, boolean>>({});
+  const cloudHydratedRef = useRef(false);
+  const skipNextPushRef = useRef(false);
+  const lastRemoteUpdatedAtRef = useRef<string | null>(null);
+
+  // Initial load from Cloudflare D1 cloud database + periodic live sync
+  useEffect(() => {
+    let cancelled = false;
+
+    const pullRemote = async (isInitial: boolean) => {
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          empty?: boolean;
+          updatedAt?: string;
+          state?: PlatformState;
+        };
+        if (cancelled) return;
+
+        if (!data.empty && data.state && Array.isArray(data.state.clans)) {
+          if (isInitial || data.updatedAt !== lastRemoteUpdatedAtRef.current) {
+            lastRemoteUpdatedAtRef.current = data.updatedAt || null;
+            skipNextPushRef.current = true;
+            setPlatform(data.state);
+            savePlatformState(data.state);
+          }
+        } else if (isInitial) {
+          // Seed cloud D1 with initial local state once
+          lastRemoteUpdatedAtRef.current = null;
+        }
+      } catch {
+        // Offline or local dev without Worker — continue with localStorage
+      } finally {
+        if (isInitial) cloudHydratedRef.current = true;
+      }
+    };
+
+    pullRemote(true);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pullRemote(false);
+      }
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
   const [installPrompt, setInstallPrompt] = useState<{
     prompt: () => Promise<void>;
     userChoice: Promise<{ outcome: string }>;
@@ -115,17 +166,16 @@ export default function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  const handleInstallApp = async () => {
+  const handleInstallApp = () => {
+    setShowInstallModal(true);
+  };
+
+  const handlePromptPwa = async () => {
     if (installPrompt) {
       await installPrompt.prompt();
       await installPrompt.userChoice;
       setInstallPrompt(null);
-    } else {
-      window.alert(
-        isCeb
-          ? 'Para ma-download sa imong cellphone:\n\n• Android (Chrome): I-tap ang ⋮ → "Install app" o "Add to Home screen"\n• iPhone (Safari): I-tap ang Share icon → "Add to Home Screen"'
-          : 'To install FamilyOne on your phone:\n\n• Android (Chrome): Tap ⋮ → "Install app" or "Add to Home screen"\n• iPhone (Safari): Tap Share → "Add to Home Screen"'
-      );
+      setShowInstallModal(false);
     }
   };
 
@@ -173,6 +223,32 @@ export default function App() {
     } else {
       setStorageWarning(null);
     }
+
+    if (!cloudHydratedRef.current) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const putRes = await fetch('/api/state', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: platform }),
+        });
+        if (putRes.ok) {
+          const json = (await putRes.json()) as { updatedAt?: string };
+          if (json.updatedAt) {
+            lastRemoteUpdatedAtRef.current = json.updatedAt;
+          }
+        }
+      } catch {
+        // Will retry on next change when online
+      }
+    }, 450);
+
+    return () => window.clearTimeout(timer);
   }, [platform]);
 
   const selectedMember = useMemo(
@@ -731,6 +807,13 @@ export default function App() {
             createdBySuperAdmin={false}
             onClose={() => setShowCreateClanModal(false)}
             onCreate={handleCreateClan}
+          />
+        )}
+        {showInstallModal && (
+          <InstallAppModal
+            onClose={() => setShowInstallModal(false)}
+            canPromptPwa={Boolean(installPrompt)}
+            onPromptPwa={handlePromptPwa}
           />
         )}
       </>
@@ -1462,6 +1545,13 @@ export default function App() {
           lang={lang}
           onClose={() => setShowCreateClanModal(false)}
           onCreate={handleCreateClan}
+        />
+      )}
+      {showInstallModal && (
+        <InstallAppModal
+          onClose={() => setShowInstallModal(false)}
+          canPromptPwa={Boolean(installPrompt)}
+          onPromptPwa={handlePromptPwa}
         />
       )}
 
