@@ -80,6 +80,7 @@ export function MyProfileView({
   const [relIsLiving, setRelIsLiving] = useState(true);
   const [relLocation, setRelLocation] = useState('');
   const [relGender, setRelGender] = useState<'male' | 'female'>('male');
+  const [siblingType, setSiblingType] = useState<'full' | 'half_father' | 'half_mother'>('full');
   const [existingPickId, setExistingPickId] = useState('');
 
   // Find or match the signed-in user's FamilyMember node
@@ -107,12 +108,24 @@ export function MyProfileView({
     ? (myMember.spouseIds || []).map((id) => byId.get(id)).filter(Boolean) as FamilyMember[]
     : [];
   const siblings = myMember
-    ? members.filter(
-        (m) =>
-          m.id !== myMember.id &&
-          ((myMember.fatherId && m.fatherId === myMember.fatherId) ||
-            (myMember.motherId && m.motherId === myMember.motherId))
-      )
+    ? members
+        .filter(
+          (m) =>
+            m.id !== myMember.id &&
+            ((myMember.fatherId && m.fatherId === myMember.fatherId) ||
+              (myMember.motherId && m.motherId === myMember.motherId))
+        )
+        .map((m) => {
+          const sameFather = Boolean(myMember.fatherId && m.fatherId === myMember.fatherId);
+          const sameMother = Boolean(myMember.motherId && m.motherId === myMember.motherId);
+          const label =
+            sameFather && sameMother
+              ? 'Full'
+              : sameFather
+              ? 'Half (Father)'
+              : 'Half (Mother)';
+          return { member: m, label, isHalf: !(sameFather && sameMother) };
+        })
     : [];
   const children = myMember
     ? members.filter((m) => m.fatherId === myMember.id || m.motherId === myMember.id)
@@ -186,13 +199,15 @@ export function MyProfileView({
         fatherId:
           showQuickFamily === 'child' && myMember.gender !== 'female'
             ? myMember.id
-            : showQuickFamily === 'sibling'
+            : showQuickFamily === 'sibling' &&
+              (siblingType === 'full' || siblingType === 'half_father')
             ? myMember.fatherId
             : undefined,
         motherId:
           showQuickFamily === 'child' && myMember.gender === 'female'
             ? myMember.id
-            : showQuickFamily === 'sibling'
+            : showQuickFamily === 'sibling' &&
+              (siblingType === 'full' || siblingType === 'half_mother')
             ? myMember.motherId
             : undefined,
         spouseIds: showQuickFamily === 'spouse' ? [myMember.id] : [],
@@ -206,8 +221,12 @@ export function MyProfileView({
       );
     } else if (showQuickFamily === 'sibling') {
       const sibPatch: Partial<FamilyMember> = {};
-      if (myMember.fatherId) sibPatch.fatherId = myMember.fatherId;
-      if (myMember.motherId) sibPatch.motherId = myMember.motherId;
+      if (myMember.fatherId && (siblingType === 'full' || siblingType === 'half_father')) {
+        sibPatch.fatherId = myMember.fatherId;
+      }
+      if (myMember.motherId && (siblingType === 'full' || siblingType === 'half_mother')) {
+        sibPatch.motherId = myMember.motherId;
+      }
       if (Object.keys(sibPatch).length > 0) {
         onUpdateMember(targetId, sibPatch);
       }
@@ -229,6 +248,7 @@ export function MyProfileView({
     setRelBirthDate('');
     setRelIsLiving(true);
     setRelLocation('');
+    setSiblingType('full');
     setExistingPickId('');
     setShowQuickFamily(null);
   };
@@ -510,16 +530,21 @@ export function MyProfileView({
           </div>
           {siblings.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {siblings.map((s) => (
+              {siblings.map(({ member: s, label, isHalf }) => (
                 <button
                   key={s.id}
                   onClick={() => onSelectMember(s)}
                   className="flex items-center gap-2 rounded-lg bg-[#141926] px-2.5 py-2 text-left hover:border-[#e5b454]/40 border border-transparent"
                 >
                   <Avatar member={s} size="xs" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">{getDisplayName(s)}</p>
-                    <p className="text-[10px] text-slate-400">Gen {s.generation}</p>
+                    <p className="text-[10px] text-slate-400">
+                      Gen {s.generation} ·{' '}
+                      <span className={isHalf ? 'text-amber-300 font-semibold' : 'text-emerald-300'}>
+                        {label}
+                      </span>
+                    </p>
                   </div>
                 </button>
               ))}
@@ -620,6 +645,25 @@ export function MyProfileView({
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
+
+            {showQuickFamily === 'sibling' && (
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-[#f3d285]">
+                  Sibling Type
+                </label>
+                <select
+                  value={siblingType}
+                  onChange={(e) =>
+                    setSiblingType(e.target.value as 'full' | 'half_father' | 'half_mother')
+                  }
+                  className="w-full rounded-xl border border-[#e5b454]/40 bg-[#0b0e15] px-3 py-2 text-sm text-white focus:border-[#e5b454] focus:outline-none"
+                >
+                  <option value="full">Full Sibling (Same Father &amp; Mother)</option>
+                  <option value="half_father">Half-Sibling (Same Father only)</option>
+                  <option value="half_mother">Half-Sibling (Same Mother only)</option>
+                </select>
+              </div>
+            )}
 
             {members.filter((m) => m.id !== myMember.id).length > 0 && (
               <div>
