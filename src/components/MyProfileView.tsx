@@ -20,7 +20,7 @@ import {
 import { FamilyMember, PlatformUser } from '../types/family';
 import { Avatar } from './Avatar';
 import { compressImageFile } from '../lib/image';
-import { getDisplayName, hasSurnameChanged } from '../lib/format';
+import { computeGenerations, getDisplayName, hasSurnameChanged } from '../lib/format';
 
 interface MyProfileViewProps {
   currentUser: PlatformUser | null;
@@ -101,6 +101,8 @@ export function MyProfileView({
     return byName || null;
   }, [currentUser, members]);
 
+  const genMap = useMemo(() => computeGenerations(members), [members]);
+  const liveGen = (m: FamilyMember) => genMap.get(m.id) || m.generation || 1;
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const father = myMember?.fatherId ? byId.get(myMember.fatherId) : undefined;
   const mother = myMember?.motherId ? byId.get(myMember.motherId) : undefined;
@@ -362,7 +364,7 @@ export function MyProfileView({
 
           <div className="mt-2.5 flex items-center justify-center gap-2">
             <span className="rounded-full bg-[#e5b454]/15 px-3 py-0.5 text-[11px] font-bold text-[#f3d285]">
-              Gen {myMember.generation}
+              Gen {liveGen(myMember)}
             </span>
             {age !== null && (
               <span className="rounded-full bg-sky-500/15 px-3 py-0.5 text-[11px] font-bold text-sky-300">
@@ -540,7 +542,7 @@ export function MyProfileView({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">{getDisplayName(s)}</p>
                     <p className="text-[10px] text-slate-400">
-                      Gen {s.generation} ·{' '}
+                      Gen {liveGen(s)} ·{' '}
                       <span className={isHalf ? 'text-amber-300 font-semibold' : 'text-emerald-300'}>
                         {label}
                       </span>
@@ -611,7 +613,7 @@ export function MyProfileView({
                   <Avatar member={c} size="xs" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold text-white">{getDisplayName(c)}</p>
-                    <p className="text-[10px] text-slate-400">Gen {c.generation}</p>
+                    <p className="text-[10px] text-slate-400">Gen {liveGen(c)}</p>
                   </div>
                 </button>
               ))}

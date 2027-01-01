@@ -13,6 +13,7 @@ import {
 import { FamilyMember, Language } from '../types/family';
 import { Avatar } from './Avatar';
 import {
+  computeGenerations,
   getBirthYear,
   getDeathYear,
   getDisplayName,
@@ -49,8 +50,19 @@ export function FamilyTreeView({
     return Array.from(set).sort();
   }, [members]);
 
+  const genMap = useMemo(() => computeGenerations(members), [members]);
+
+  const normalizedMembers = useMemo(
+    () =>
+      members.map((m) => ({
+        ...m,
+        generation: genMap.get(m.id) || m.generation || 1,
+      })),
+    [members, genMap]
+  );
+
   const groupedByGeneration = useMemo(() => {
-    const filtered = members.filter((m) => {
+    const filtered = normalizedMembers.filter((m) => {
       if (branchFilter !== 'ALL' && m.branchName !== branchFilter) return false;
       return matchesSearch(m, search);
     });
@@ -71,27 +83,27 @@ export function FamilyTreeView({
           return x.firstName.localeCompare(y.firstName);
         }),
       ] as [number, FamilyMember[]]);
-  }, [members, branchFilter, search]);
+  }, [normalizedMembers, branchFilter, search]);
+
+  const totalGens = groupedByGeneration.length;
 
   const genShortLabel = (g: number) => {
-    if (g === 1) return isCeb ? 'Gen 1 · Lolo sa Lolo' : 'Gen 1 · Great-Great-Grandparents';
-    if (g === 2) return isCeb ? 'Gen 2 · Papa & Mama ni Lolo' : 'Gen 2 · Great-Grandparents';
-    if (g === 3) return isCeb ? 'Gen 3 · Lolo & Mga Igsoon (9)' : 'Gen 3 · Grandfather & Siblings';
-    if (g === 4) return isCeb ? 'Gen 4 · Mga Anak ni Lolo (8)' : 'Gen 4 · Children of Grandfather';
-    if (g === 5) return isCeb ? 'Gen 5 · Mga Apo ni Lolo' : 'Gen 5 · Grandchildren';
-    if (g === 6) return isCeb ? 'Gen 6 · Mga Apo sa Tuhod' : 'Gen 6 · Great-Grandchildren';
-    return isCeb ? `Gen ${g} · Henerasyon` : `Gen ${g} · Descendants`;
+    if (totalGens <= 3) {
+      if (g === 1) return isCeb ? 'Gen 1 · Mga Ginikanan (Parents)' : 'Gen 1 · Parents / Elders';
+      if (g === 2) return isCeb ? 'Gen 2 · Ikaw, Igsoon & Asawa' : 'Gen 2 · Siblings & Spouses';
+      if (g === 3) return isCeb ? 'Gen 3 · Mga Anak' : 'Gen 3 · Children';
+    }
+    if (totalGens === 4) {
+      if (g === 1) return isCeb ? 'Gen 1 · Lolo & Lola (Grandparents)' : 'Gen 1 · Grandparents';
+      if (g === 2) return isCeb ? 'Gen 2 · Ginikanan & Igsoon' : 'Gen 2 · Parents & Aunts/Uncles';
+      if (g === 3) return isCeb ? 'Gen 3 · Ikaw, Igsoon & Asawa' : 'Gen 3 · Siblings & Spouses';
+      if (g === 4) return isCeb ? 'Gen 4 · Mga Anak' : 'Gen 4 · Children';
+    }
+    if (g === 1) return isCeb ? 'Gen 1 · Katigulangan (Roots)' : 'Gen 1 · Founding Ancestors';
+    return isCeb ? `Gen ${g} · Henerasyon` : `Gen ${g} · Generation ${g}`;
   };
 
-  const genLabel = (g: number) => {
-    if (g === 1) return isCeb ? 'Gen 1 — Lolo sa akong Lolo (Root Ancestors)' : 'Gen 1 — Great-Great-Grandparents';
-    if (g === 2) return isCeb ? 'Gen 2 — Papa ni Lolo ug Mama ni Lolo' : 'Gen 2 — Great-Grandparents';
-    if (g === 3) return isCeb ? 'Gen 3 — Lolo ug mga Igsoon ni Lolo (9 tanan)' : 'Gen 3 — Grandfather & Siblings';
-    if (g === 4) return isCeb ? 'Gen 4 — Mga Anak ni Lolo (8 tanan)' : 'Gen 4 — Children of Grandfather';
-    if (g === 5) return isCeb ? 'Gen 5 — Mga Apo ni Lolo (gikan sa 8 ka anak)' : 'Gen 5 — Grandchildren';
-    if (g === 6) return isCeb ? 'Gen 6 — Mga Apo sa Tuhod / Bag-ong Henerasyon' : 'Gen 6 — Great-Grandchildren';
-    return isCeb ? `Gen ${g} — Sunod nga Henerasyon` : `Gen ${g} — Descendants`;
-  };
+  const genLabel = (g: number) => genShortLabel(g);
 
   return (
     <div className="space-y-5">
