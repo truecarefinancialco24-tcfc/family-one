@@ -300,24 +300,42 @@ export function MemberDetailDrawer({
             </div>
           )}
 
-          {/* Siblings */}
+          {/* Siblings (Full vs Half-Sibling clear badges!) */}
           {siblings.length > 0 && (
             <div>
               <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 {isCeb ? 'Mga Igsoon' : 'Siblings'} ({siblings.length})
               </h4>
               <div className="grid grid-cols-1 gap-1.5">
-                {siblings.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => onSelectMember(s)}
-                    className="flex items-center gap-2.5 rounded-xl border border-[#232a3b] bg-[#0d1018] px-3 py-2 text-left transition hover:border-[#e5b454]/40"
-                  >
-                    <Avatar member={s} size="xs" />
-                    <span className="truncate text-sm text-white">{getDisplayName(s)}</span>
-                    <span className="ml-auto text-[10px] text-slate-400">{s.currentLocation?.split(',')[0]}</span>
-                  </button>
-                ))}
+                {siblings.map((s) => {
+                  const sameF = Boolean(member.fatherId && s.fatherId === member.fatherId);
+                  const sameM = Boolean(member.motherId && s.motherId === member.motherId);
+                  const badge =
+                    sameF && sameM
+                      ? 'Full'
+                      : sameF
+                      ? 'Half (Father)'
+                      : 'Half (Mother)';
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => onSelectMember(s)}
+                      className="flex items-center gap-2.5 rounded-xl border border-[#232a3b] bg-[#0d1018] px-3 py-2 text-left transition hover:border-[#e5b454]/40"
+                    >
+                      <Avatar member={s} size="xs" />
+                      <span className="truncate text-sm text-white">{getDisplayName(s)}</span>
+                      <span
+                        className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                          sameF && sameM
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : 'bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
