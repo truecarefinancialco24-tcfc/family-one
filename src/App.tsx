@@ -4,6 +4,7 @@ import {
   GitFork,
   ShieldCheck,
   Users,
+  UserCircle2,
   Camera,
   Globe2,
   CalendarDays,
@@ -14,6 +15,9 @@ import {
   MessageCircle,
   PiggyBank,
   Download,
+  LogOut,
+  Home,
+  Bell,
   Lock,
   Plus,
   Menu,
@@ -50,6 +54,7 @@ import { Avatar } from './components/Avatar';
 import { FamilyTreeView } from './components/FamilyTreeView';
 import { RelationCheckerView } from './components/RelationCheckerView';
 import { MembersView } from './components/MembersView';
+import { MyProfileView } from './components/MyProfileView';
 import { GalleryView } from './components/GalleryView';
 import { LocationsView } from './components/LocationsView';
 import { EventsView } from './components/EventsView';
@@ -71,11 +76,6 @@ import { MemberDetailDrawer } from './components/MemberDetailDrawer';
 export default function App() {
   const [platform, setPlatform] = useState<PlatformState>(() => loadPlatformState());
   const [lang, setLang] = useState<Language>('en');
-  const [viewShell, setViewShell] = useState<'hub' | 'auth' | 'superadmin' | 'clan'>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('clan') ? 'auth' : 'hub';
-  });
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [currentUser, setCurrentUser] = useState<PlatformUser | null>(() => {
     try {
       const raw = localStorage.getItem('familyone-session-user');
@@ -84,13 +84,45 @@ export default function App() {
       return null;
     }
   });
+  const [viewShell, setViewShell] = useState<'hub' | 'auth' | 'superadmin' | 'clan'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const savedUserRaw = localStorage.getItem('familyone-session-user');
+    let savedUser: PlatformUser | null = null;
+    try {
+      savedUser = savedUserRaw ? (JSON.parse(savedUserRaw) as PlatformUser) : null;
+    } catch {
+      savedUser = null;
+    }
+    const savedShell = localStorage.getItem('familyone-last-shell') as
+      | 'hub'
+      | 'superadmin'
+      | 'clan'
+      | null;
+
+    if (savedUser) {
+      if (savedShell === 'superadmin' && savedUser.role === 'superadmin') return 'superadmin';
+      if (savedShell === 'clan' && savedUser.clanId) return 'clan';
+      if (savedUser.role === 'superadmin') return 'superadmin';
+      if (savedUser.clanId) return 'clan';
+      return 'hub';
+    }
+    return params.get('clan') ? 'auth' : 'hub';
+  });
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+
+  useEffect(() => {
+    if (viewShell !== 'auth') {
+      localStorage.setItem('familyone-last-shell', viewShell);
+    }
+  }, [viewShell]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [showCreateClanModal, setShowCreateClanModal] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
   const [defaultParent, setDefaultParent] = useState<
     { type: 'father' | 'mother'; id: string } | undefined
@@ -326,6 +358,53 @@ export default function App() {
     setDefaultParent(undefined);
   };
 
+  const handleUpdateMemberPatch = (memberId: string, patch: Partial<FamilyMember>) => {
+    const now = new Date().toISOString();
+    setDb((prev) => {
+      let nextMembers = prev.members.map((m) =>
+        m.id === memberId ? { ...m, ...patch, updatedAt: now } : m
+      );
+      if (patch.spouseIds && patch.spouseIds.length > 0) {
+        const spId = patch.spouseIds[0];
+        nextMembers = nextMembers.map((m) =>
+          m.id === spId && !m.spouseIds.includes(memberId)
+            ? { ...m, spouseIds: [...m.spouseIds, memberId] }
+            : m
+        );
+      }
+      const genMap = computeGenerations(nextMembers);
+      nextMembers = nextMembers.map((m) => ({
+        ...m,
+        generation: genMap.get(m.id) || m.generation,
+      }));
+      return { ...prev, members: nextMembers };
+    });
+  };
+
+  const handleCreateMemberForProfile = (
+    data: Omit<FamilyMember, 'id' | 'bloodlineId' | 'createdAt' | 'updatedAt'>
+  ): string => {
+    const now = new Date().toISOString();
+    const newId = `m-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    setDb((prev) => {
+      const newMember: FamilyMember = {
+        ...data,
+        id: newId,
+        bloodlineId: generateBloodlineId(prev.nextSequence),
+        createdAt: now,
+        updatedAt: now,
+      };
+      let nextMembers = [...prev.members, newMember];
+      const genMap = computeGenerations(nextMembers);
+      nextMembers = nextMembers.map((m) => ({
+        ...m,
+        generation: genMap.get(m.id) || m.generation,
+      }));
+      return { ...prev, nextSequence: prev.nextSequence + 1, members: nextMembers };
+    });
+    return newId;
+  };
+
   const handleDeleteMember = (id: string) => {
     setDb((prev) => ({
       ...prev,
@@ -502,6 +581,7 @@ export default function App() {
     ownerPassword: string;
     plan: ClanPlan;
     passcode?: string;
+    paymentRef?: string;
   }) => {
     const idLower = payload.ownerEmail.toLowerCase();
     const exists = (platform.users || []).some(
@@ -518,6 +598,7 @@ export default function App() {
     const newClan = {
       ...createClanAccount(payload),
       status: initialStatus as 'active' | 'pending',
+      paymentRef: payload.paymentRef,
     };
 
     const ownerUser: PlatformUser = {
@@ -570,6 +651,7 @@ export default function App() {
     badge?: string;
   }> = [
     { id: 'dashboard', icon: LayoutDashboard, labelCeb: 'Dashboard', labelEn: 'Dashboard' },
+    { id: 'profile', icon: UserCircle2, labelCeb: 'My Profile', labelEn: 'My Profile' },
     {
       id: 'feed',
       icon: MessageSquareHeart,
@@ -613,13 +695,72 @@ export default function App() {
     },
   ];
 
-  const handleSignIn = (emailOrPhone: string, password: string) => {
+  const notifications = useMemo(() => {
+    const items: Array<{ id: string; text: string; time: string; tab: NavTab }> = [];
+    for (const p of (db.posts || []).slice(0, 4)) {
+      items.push({
+        id: `n-post-${p.id}`,
+        text: p.authorName === 'FamilyOne Alert' ? p.caption : `${p.authorName} posted in Family Feed`,
+        time: p.createdAt,
+        tab: 'feed',
+      });
+    }
+    for (const m of (db.chatMessages || []).slice(-3).reverse()) {
+      items.push({
+        id: `n-chat-${m.id}`,
+        text: `${m.senderName}: ${m.text || 'Sent a photo'}`,
+        time: m.createdAt,
+        tab: 'chat',
+      });
+    }
+    return items.sort((a, b) => b.time.localeCompare(a.time)).slice(0, 6);
+  }, [db.posts, db.chatMessages]);
+
+  const handleSignIn = async (emailOrPhone: string, password: string) => {
+    // 1. Try secure server-side hashed login first
+    try {
+      const apiRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emailOrPhone, password }),
+      });
+      if (apiRes.status !== 404) {
+        const data = (await apiRes.json()) as {
+          ok: boolean;
+          error?: string;
+          user?: PlatformUser;
+        };
+        if (!data.ok || !data.user) {
+          return { ok: false, error: data.error || 'Incorrect email/phone or password.' };
+        }
+        const user = data.user;
+        setCurrentUser(user);
+        localStorage.setItem('familyone-session-user', JSON.stringify(user));
+        if (user.role === 'superadmin') {
+          setViewShell('superadmin');
+        } else if (user.clanId && platform.clans.some((c) => c.id === user.clanId)) {
+          setPlatform((prev) => ({ ...prev, activeClanId: user.clanId! }));
+          setViewShell('clan');
+          setActiveTab('feed');
+        } else {
+          setViewShell('hub');
+        }
+        return { ok: true };
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    // 2. Local fallback (only when offline / local dev)
     const idLower = emailOrPhone.toLowerCase();
     const adminEmail = (platform.adminEmail || 'cris.gonzales101492@gmail.com').toLowerCase();
     const adminPass = platform.adminPassword || 'admin1234';
 
-    // Super Admin login
-    if (idLower === adminEmail && (password === adminPass || password === platform.superAdminPin)) {
+    if (
+      idLower === adminEmail &&
+      adminPass !== '__REDACTED__' &&
+      (password === adminPass || password === platform.superAdminPin)
+    ) {
       const adminUser: PlatformUser = {
         id: 'superadmin',
         name: platform.adminName || 'Ptr. Cris Gonzales',
@@ -636,7 +777,10 @@ export default function App() {
     }
 
     const found = (platform.users || []).find(
-      (u) => u.emailOrPhone.toLowerCase() === idLower && u.password === password
+      (u) =>
+        u.emailOrPhone.toLowerCase() === idLower &&
+        u.password !== '__REDACTED__' &&
+        u.password === password
     );
     if (!found) {
       return { ok: false, error: 'Incorrect email/phone or password.' };
@@ -649,16 +793,6 @@ export default function App() {
     }
     if (found.status === 'blocked') {
       return { ok: false, error: 'Your account has been restricted by the admin.' };
-    }
-
-    const targetClan = found.clanId
-      ? platform.clans.find((c) => c.id === found.clanId)
-      : undefined;
-    if (targetClan && targetClan.status === 'pending' && found.role === 'owner') {
-      return {
-        ok: false,
-        error: 'Your family is still pending Super Admin approval.',
-      };
     }
 
     setCurrentUser(found);
@@ -755,8 +889,17 @@ export default function App() {
   const handleSignOut = () => {
     setCurrentUser(null);
     localStorage.removeItem('familyone-session-user');
+    localStorage.removeItem('familyone-last-shell');
     setViewShell('hub');
   };
+
+  const visibleNavItems = useMemo(
+    () =>
+      navItems.filter((item) =>
+        item.id === 'superadmin' ? currentUser?.role === 'superadmin' : true
+      ),
+    [navItems, currentUser?.role]
+  );
 
   const pageTitle = navItems.find((n) => n.id === activeTab);
 
@@ -787,6 +930,14 @@ export default function App() {
           lang={lang}
           currentUser={currentUser}
           clans={platform.clans}
+          planPricing={
+            platform.planPricing || {
+              basicTrialMonths: 6,
+              advanceMonthly: 199,
+              proMonthly: 399,
+              yearlyDiscountPct: 30,
+            }
+          }
           onOpenAuth={(mode) => {
             setAuthMode(mode);
             setViewShell('auth');
@@ -805,6 +956,8 @@ export default function App() {
           <CreateClanModal
             lang={lang}
             createdBySuperAdmin={false}
+            paymentAccounts={platform.paymentAccounts}
+            planPricing={platform.planPricing}
             onClose={() => setShowCreateClanModal(false)}
             onCreate={handleCreateClan}
           />
@@ -833,6 +986,7 @@ export default function App() {
           adminPassword={platform.adminPassword || 'admin1234'}
           superAdminPin={platform.superAdminPin}
           approvalGate={Boolean(platform.approvalGate)}
+          initialUnlocked={currentUser?.role === 'superadmin'}
           planPricing={
             platform.planPricing || {
               basicTrialMonths: 6,
@@ -945,12 +1099,40 @@ export default function App() {
               };
             })
           }
+          onDeleteMemberFromClan={(clanId, memberId) =>
+            setPlatform((prev) => ({
+              ...prev,
+              clans: prev.clans.map((c) => {
+                if (c.id !== clanId) return c;
+                return {
+                  ...c,
+                  db: {
+                    ...c.db,
+                    members: c.db.members
+                      .filter((m) => m.id !== memberId)
+                      .map((m) => ({
+                        ...m,
+                        fatherId: m.fatherId === memberId ? undefined : m.fatherId,
+                        motherId: m.motherId === memberId ? undefined : m.motherId,
+                        spouseIds: m.spouseIds.filter((s) => s !== memberId),
+                      })),
+                    photos: c.db.photos.map((p) => ({
+                      ...p,
+                      taggedMemberIds: p.taggedMemberIds.filter((tid) => tid !== memberId),
+                    })),
+                  },
+                };
+              }),
+            }))
+          }
           onOpenCreateClan={() => setShowCreateClanModal(true)}
         />
         {showCreateClanModal && (
           <CreateClanModal
             lang={lang}
             createdBySuperAdmin={false}
+            paymentAccounts={platform.paymentAccounts}
+            planPricing={platform.planPricing}
             onClose={() => setShowCreateClanModal(false)}
             onCreate={handleCreateClan}
           />
@@ -1014,7 +1196,7 @@ export default function App() {
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const isAdminItem = item.id === 'superadmin';
@@ -1066,11 +1248,18 @@ export default function App() {
             {isCeb ? '+ Bag-ong Family Account' : '+ Create Family Account'}
           </button>
           <button
-            onClick={() => setLang(isCeb ? 'en' : 'ceb')}
+            onClick={() => setViewShell('hub')}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#232a3b] bg-[#11151f] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-[#e5b454]/40 hover:text-white"
           >
-            <Languages className="h-3.5 w-3.5 text-[#e5b454]" />
-            {isCeb ? 'Language: Bisaya' : 'Language: English'}
+            <Home className="h-3.5 w-3.5 text-[#e5b454]" />
+            Platform Hub
+          </button>
+          <button
+            onClick={handleSignOut}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/20"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
           </button>
         </div>
       </aside>
@@ -1095,14 +1284,18 @@ export default function App() {
               </button>
             </div>
             <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => {
-                      setActiveTab(item.id);
+                      if (item.id === 'superadmin') {
+                        setViewShell('superadmin');
+                      } else {
+                        setActiveTab(item.id);
+                      }
                       setMobileMenuOpen(false);
                     }}
                     className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${
@@ -1125,14 +1318,27 @@ export default function App() {
                 }}
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#e5b454] px-3 py-2 text-xs font-bold text-[#090b10]"
               >
-                + {isCeb ? 'Bag-ong Family Account' : 'Create Family'}
+                + Create Family
               </button>
               <button
-                onClick={() => setLang(isCeb ? 'en' : 'ceb')}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#232a3b] bg-[#11151f] px-3 py-2 text-xs text-slate-300"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setViewShell('hub');
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#232a3b] bg-[#11151f] px-3 py-2 text-xs font-medium text-slate-300"
               >
-                <Languages className="h-3.5 w-3.5 text-[#e5b454]" />
-                {isCeb ? 'Bisaya → English' : 'English → Bisaya'}
+                <Home className="h-3.5 w-3.5 text-[#e5b454]" />
+                Back to Home / Hub
+              </button>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleSignOut();
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
               </button>
             </div>
           </aside>
@@ -1161,6 +1367,52 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Notification Bell */}
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifications((s) => !s)}
+                title="Family Notifications"
+                className="relative inline-flex items-center justify-center rounded-xl border border-[#2a3347] bg-[#11151f] p-2 text-slate-200 hover:border-[#e5b454]/50 hover:text-[#f3d285]"
+              >
+                <Bell className="h-4 w-4" />
+                {notifications.length > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                    {notifications.length}
+                  </span>
+                )}
+              </button>
+              {showNotifications && (
+                <div className="absolute right-0 top-11 z-50 w-72 overflow-hidden rounded-2xl border border-[#2a3347] bg-[#11151f] shadow-2xl">
+                  <div className="border-b border-[#232a3b] px-4 py-2.5 text-xs font-bold text-white">
+                    Recent Family Alerts
+                  </div>
+                  <div className="max-h-64 divide-y divide-[#1f2637] overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-slate-400">
+                        No notifications yet.
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          onClick={() => {
+                            setActiveTab(n.tab);
+                            setShowNotifications(false);
+                          }}
+                          className="block w-full px-4 py-2.5 text-left text-xs transition hover:bg-white/5"
+                        >
+                          <p className="line-clamp-2 font-medium text-slate-200">{n.text}</p>
+                          <p className="mt-0.5 text-[10px] text-slate-500">
+                            {new Date(n.time).toLocaleString()}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               onClick={handleInstallApp}
               title={isCeb ? 'Download / Install FamilyOne' : 'Install FamilyOne App'}
@@ -1193,13 +1445,15 @@ export default function App() {
             >
               Hub
             </button>
-            <button
-              onClick={() => setViewShell('superadmin')}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
-            >
-              <Crown className="h-3.5 w-3.5" />
-              Admin
-            </button>
+            {currentUser?.role === 'superadmin' && (
+              <button
+                onClick={() => setViewShell('superadmin')}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                Admin
+              </button>
+            )}
             <button
               onClick={() => {
                 setEditingMember(null);
@@ -1383,6 +1637,27 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === 'profile' && (
+            <MyProfileView
+              currentUser={currentUser}
+              clanName={db.clanName}
+              members={db.members}
+              postCount={(db.posts || []).length}
+              onUpdateMember={handleUpdateMemberPatch}
+              onCreateMemberForProfile={handleCreateMemberForProfile}
+              onOpenChat={() => setActiveTab('chat')}
+              onOpenFeed={() => setActiveTab('feed')}
+              onOpenTree={() => setActiveTab('tree')}
+              onEditFullMember={(m) => {
+                setEditingMember(m);
+                setDefaultParent(undefined);
+                setShowMemberModal(true);
+              }}
+              onSelectMember={(m) => setSelectedMemberId(m.id)}
+              onCheckRelation={openRelationCheckerFor}
+            />
+          )}
+
           {activeTab === 'feed' && (
             <FeedView
               lang={lang}
@@ -1513,8 +1788,8 @@ export default function App() {
             { id: 'feed' as NavTab, icon: MessageSquareHeart, label: 'Feed' },
             { id: 'tree' as NavTab, icon: GitFork, label: 'Tree' },
             { id: 'chat' as NavTab, icon: MessageCircle, label: 'Chat' },
-            { id: 'checker' as NavTab, icon: ShieldCheck, label: isCeb ? 'Dugo' : 'Trace' },
-            { id: 'qr' as NavTab, icon: QrCode, label: 'QR' },
+            { id: 'checker' as NavTab, icon: ShieldCheck, label: 'Trace' },
+            { id: 'profile' as NavTab, icon: UserCircle2, label: 'Profile' },
           ].map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -1543,6 +1818,8 @@ export default function App() {
       {showCreateClanModal && (
         <CreateClanModal
           lang={lang}
+          paymentAccounts={platform.paymentAccounts}
+          planPricing={platform.planPricing}
           onClose={() => setShowCreateClanModal(false)}
           onCreate={handleCreateClan}
         />

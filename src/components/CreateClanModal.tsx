@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { X, Plus, Sparkles, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import { ClanPlan, Language } from '../types/family';
+import { X, Plus, Sparkles, Eye, EyeOff, ShieldCheck, Copy, Check } from 'lucide-react';
+import { ClanPlan, Language, PaymentAccounts, PlanPricing } from '../types/family';
 
 interface CreateClanModalProps {
   lang: Language;
   createdBySuperAdmin?: boolean;
+  paymentAccounts?: PaymentAccounts;
+  planPricing?: PlanPricing;
   onClose: () => void;
   onCreate: (payload: {
     clanName: string;
@@ -14,11 +16,14 @@ interface CreateClanModalProps {
     ownerPassword: string;
     plan: ClanPlan;
     passcode?: string;
+    paymentRef?: string;
   }) => { ok: boolean; error?: string; pending?: boolean } | void;
 }
 
 export function CreateClanModal({
   createdBySuperAdmin = false,
+  paymentAccounts,
+  planPricing,
   onClose,
   onCreate,
 }: CreateClanModalProps) {
@@ -31,8 +36,27 @@ export function CreateClanModal({
   const [showPass, setShowPass] = useState(false);
   const [plan, setPlan] = useState<ClanPlan>('free');
   const [passcode, setPasscode] = useState('');
+  const [paymentRef, setPaymentRef] = useState('');
+  const [copiedNum, setCopiedNum] = useState(false);
   const [error, setError] = useState('');
   const [submittedPending, setSubmittedPending] = useState(false);
+
+  const gcashName = paymentAccounts?.gcashName || 'CR*S M.';
+  const gcashNumber = paymentAccounts?.gcashNumber || '0936-730-1620';
+  const advancePrice = planPricing?.advanceMonthly ?? 199;
+  const proPrice = planPricing?.proMonthly ?? 399;
+  const isPaidPlan = plan !== 'free' && !createdBySuperAdmin;
+  const selectedPrice = plan === 'pro' ? advancePrice : plan === 'legacy' ? proPrice : 0;
+
+  const handleCopyGcash = async () => {
+    try {
+      await navigator.clipboard.writeText(gcashNumber.replace(/\D/g, '') || gcashNumber);
+      setCopiedNum(true);
+      setTimeout(() => setCopiedNum(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +75,11 @@ export function CreateClanModal({
       return;
     }
 
+    if (isPaidPlan && !paymentRef.trim()) {
+      setError('Please enter your GCash Reference Number after sending payment.');
+      return;
+    }
+
     const res = onCreate({
       clanName: clanName.trim(),
       originPlace: originPlace.trim() || 'Philippines',
@@ -59,6 +88,7 @@ export function CreateClanModal({
       ownerPassword,
       plan,
       passcode: passcode.trim() || undefined,
+      paymentRef: paymentRef.trim() || undefined,
     });
 
     if (res && !res.ok) {
@@ -220,8 +250,8 @@ export function CreateClanModal({
                 className="w-full rounded-xl border border-[#2a3347] bg-[#0b0e15] px-3 py-2.5 text-sm text-white focus:border-[#e5b454] focus:outline-none"
               >
                 <option value="free">Basic (₱0 Free)</option>
-                <option value="pro">Advance (₱199/mo)</option>
-                <option value="legacy">Pro (₱399/mo)</option>
+                <option value="pro">Advance (₱{advancePrice}/mo)</option>
+                <option value="legacy">Pro (₱{proPrice}/mo)</option>
               </select>
             </div>
             <div>
@@ -236,6 +266,66 @@ export function CreateClanModal({
               />
             </div>
           </div>
+
+          {isPaidPlan && (
+            <div className="rounded-2xl border border-[#007dfe]/40 bg-[#0b1f3a] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                    Pay via GCash — ₱{selectedPrice}/mo
+                  </p>
+                  <p className="text-[11px] text-slate-300">
+                    Scan the QR code below, send payment, then enter your Reference No.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <img
+                  src="/gcash-qr.jpg"
+                  alt="GCash QR Code"
+                  className="h-44 w-auto rounded-xl border border-white/20 bg-white shadow-lg"
+                />
+                <div className="flex-1 space-y-2.5 text-center sm:text-left w-full">
+                  <div>
+                    <p className="text-[10px] uppercase text-sky-200/80">GCash Account Name</p>
+                    <p className="text-sm font-extrabold text-white">{gcashName}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase text-sky-200/80">GCash Mobile Number</p>
+                    <div className="mt-0.5 flex items-center justify-center sm:justify-start gap-2">
+                      <span className="font-mono text-sm font-bold text-[#f3d285]">
+                        {gcashNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyGcash}
+                        className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold text-white hover:bg-white/20"
+                      >
+                        {copiedNum ? (
+                          <Check className="h-3 w-3 text-emerald-300" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        {copiedNum ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-sky-200">
+                      GCash Reference Number *
+                    </label>
+                    <input
+                      value={paymentRef}
+                      onChange={(e) => setPaymentRef(e.target.value)}
+                      placeholder="e.g. 1024 8839 2210"
+                      className="w-full rounded-xl border border-sky-400/40 bg-[#071426] px-3 py-2 text-sm font-mono text-white placeholder-slate-500 focus:border-sky-300 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[#232a3b]">
             <button

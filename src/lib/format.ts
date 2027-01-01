@@ -1,7 +1,10 @@
 import { FamilyMember } from '../types/family';
 
 export function getDisplayName(m: FamilyMember): string {
-  return `${m.firstName} ${m.currentSurname}`.trim();
+  const parts = [m.firstName, m.currentSurname, m.suffix].filter(
+    (p): p is string => Boolean(p && p.trim())
+  );
+  return parts.join(' ').trim();
 }
 
 export function getFullNameWithMaiden(m: FamilyMember): string {

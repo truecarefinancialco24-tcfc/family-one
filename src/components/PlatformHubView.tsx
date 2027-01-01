@@ -15,14 +15,16 @@ import {
   User,
   LogOut,
   LogIn,
+  Check,
 } from 'lucide-react';
-import { ClanAccount, Language, PlatformUser } from '../types/family';
+import { ClanAccount, Language, PlanPricing, PlatformUser } from '../types/family';
 import { FamilyOneLogo } from './FamilyOneLogo';
 
 interface PlatformHubViewProps {
   lang: Language;
   currentUser: PlatformUser | null;
   clans: ClanAccount[];
+  planPricing: PlanPricing;
   onOpenAuth: (mode: 'signin' | 'signup') => void;
   onSignOut: () => void;
   onOpenSuperAdmin: () => void;
@@ -35,6 +37,7 @@ export function PlatformHubView({
   lang,
   currentUser,
   clans,
+  planPricing,
   onOpenAuth,
   onSignOut,
   onOpenSuperAdmin,
@@ -43,6 +46,12 @@ export function PlatformHubView({
   onInstallApp,
 }: PlatformHubViewProps) {
   const isCeb = lang === 'ceb';
+  const advanceYearly = Math.round(
+    planPricing.advanceMonthly * 12 * (1 - planPricing.yearlyDiscountPct / 100)
+  );
+  const proYearly = Math.round(
+    planPricing.proMonthly * 12 * (1 - planPricing.yearlyDiscountPct / 100)
+  );
 
   const features = [
     {
@@ -244,6 +253,125 @@ export function PlatformHubView({
               </div>
             );
           })}
+        </div>
+
+        {/* Inscription / Mission Statement */}
+        <div className="mt-12 rounded-3xl border border-[#e5b454]/30 bg-gradient-to-br from-[#161a26] via-[#0f131d] to-[#1a150d] p-7 sm:p-10 text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e5b454]/35 bg-[#e5b454]/10 px-3.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#f3d285]">
+            FamilyOne Heritage Inscription
+          </span>
+          <p className="mx-auto mt-4 max-w-3xl text-lg sm:text-xl font-bold text-white leading-relaxed">
+            “Know where you came from, honor every generation before you, and keep every
+            branch connected — wherever life takes your family.”
+          </p>
+          <p className="mx-auto mt-3 max-w-2xl text-xs sm:text-sm text-slate-400 leading-relaxed">
+            FamilyOne is built to preserve your family’s true biological roots, track surname
+            changes across marriages, prevent accidental relationships between distant relatives,
+            share memories in a private wall &amp; chatbox, and unite every generation in one
+            secure app.
+          </p>
+        </div>
+
+        {/* Subscription Plans & Pricing (live-synced with Super Admin!) */}
+        <div id="pricing" className="mt-14 space-y-6">
+          <div className="text-center space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e5b454]/30 bg-[#e5b454]/10 px-3.5 py-1 text-[11px] font-bold text-[#f3d285]">
+              <Crown className="h-3.5 w-3.5" />
+              Subscription Plans
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
+              Choose the Best Plan for Your Family
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400">
+              Start free or upgrade anytime via GCash QR — verified directly by the Platform
+              Super Admin.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                name: 'Basic',
+                price: '₱0',
+                sub: `${planPricing.basicTrialMonths} Months Free Trial`,
+                desc: 'Perfect for starting your family tree and inviting close relatives.',
+                features: [
+                  'Pyramid Family Tree (Names & Details)',
+                  'Bloodline & Relation Checker (Trace)',
+                  'Member Directory & Suffix Support (Jr./Sr./III)',
+                  'Private Family PIN Lock',
+                ],
+                featured: false,
+              },
+              {
+                name: 'Advance',
+                price: `₱${planPricing.advanceMonthly}`,
+                sub: `/month · Yearly ₱${advanceYearly.toLocaleString()}/yr (Save ${planPricing.yearlyDiscountPct}%)`,
+                desc: 'Full private social app for growing multi-branch families.',
+                features: [
+                  'Everything in Basic Plan',
+                  'Facebook-Style Family Feed & Photo Album',
+                  'Private Family Group Chatbox',
+                  'Direct Android APK & QR Code Invite',
+                ],
+                featured: true,
+              },
+              {
+                name: 'Pro',
+                price: `₱${planPricing.proMonthly}`,
+                sub: `/month · Yearly ₱${proYearly.toLocaleString()}/yr (Save ${planPricing.yearlyDiscountPct}%)`,
+                desc: 'Unlimited heritage platform for large nationwide & global clans.',
+                features: [
+                  'Everything in Advance Plan',
+                  'Family Support, Savings & Reunion Planner',
+                  'Unlimited Branches, Generations & Photos',
+                  'Priority Super Admin Support & Backups',
+                ],
+                featured: false,
+              },
+            ].map((plan) => (
+              <div
+                key={plan.name}
+                className={`relative flex flex-col rounded-3xl border p-6 ${
+                  plan.featured
+                    ? 'border-[#e5b454]/60 bg-gradient-to-b from-[#1b1710] to-[#0e121b] shadow-xl shadow-[#e5b454]/10'
+                    : 'border-[#1f2637] bg-[#0e121b]'
+                }`}
+              >
+                {plan.featured && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#e5b454] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#090b10]">
+                    Most Popular
+                  </span>
+                )}
+                <p className="text-xs font-bold uppercase tracking-wider text-[#f3d285]">
+                  {plan.name}
+                </p>
+                <p className="mt-2 text-4xl font-extrabold text-white">{plan.price}</p>
+                <p className="mt-1 text-[11px] font-medium text-emerald-300">{plan.sub}</p>
+                <p className="mt-3 text-xs text-slate-400 leading-relaxed">{plan.desc}</p>
+
+                <ul className="mt-5 flex-1 space-y-2.5 text-xs text-slate-200">
+                  {plan.features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#e5b454]" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <button
+                  onClick={onOpenCreateClan}
+                  className={`mt-6 w-full rounded-xl py-3 text-xs font-extrabold transition ${
+                    plan.featured
+                      ? 'bg-[#e5b454] text-[#090b10] hover:bg-[#f3d285]'
+                      : 'border border-[#2a3347] bg-[#141926] text-white hover:border-[#e5b454]/50'
+                  }`}
+                >
+                  Start {plan.name} Plan →
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Registered Families quick access */}

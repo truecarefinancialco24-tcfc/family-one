@@ -8,6 +8,8 @@ export interface FamilyMember {
   bloodlineId: string;
   firstName: string;
   middleName?: string;
+  /** Name suffix such as Jr., Sr., II, III, IV, V */
+  suffix?: string;
   /** Permanent birth / maiden surname */
   maidenName: string;
   /** Current legal / married surname */
@@ -29,6 +31,7 @@ export interface FamilyMember {
   motherId?: string;
   spouseIds: string[];
   photoDataUrl?: string;
+  coverDataUrl?: string;
   phone?: string;
   email?: string;
   occupation?: string;
@@ -153,6 +156,7 @@ export interface RelationResult {
 
 export type NavTab =
   | 'dashboard'
+  | 'profile'
   | 'feed'
   | 'chat'
   | 'tree'
@@ -193,6 +197,7 @@ export interface ClanAccount {
   addOns?: ClanAddOns;
   status: ClanStatus;
   passcode?: string;
+  paymentRef?: string;
   createdAt: string;
   db: FamilyDatabase;
 }

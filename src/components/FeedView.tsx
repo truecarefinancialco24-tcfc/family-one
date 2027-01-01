@@ -49,6 +49,7 @@ export function FeedView({
   const [uploading, setUploading] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentAuthor, setCommentAuthor] = useState('');
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const byId = new Map(members.map((m) => [m.id, m]));
 
@@ -275,11 +276,17 @@ export function FeedView({
               )}
 
               {post.photoDataUrl && (
-                <img
-                  src={post.photoDataUrl}
-                  alt="Family moment"
-                  className="max-h-[520px] w-full object-cover bg-black"
-                />
+                <button
+                  type="button"
+                  onClick={() => setLightboxUrl(post.photoDataUrl!)}
+                  className="block w-full bg-black"
+                >
+                  <img
+                    src={post.photoDataUrl}
+                    alt="Family moment"
+                    className="max-h-[520px] w-full object-cover transition hover:opacity-95"
+                  />
+                </button>
               )}
 
               {post.taggedMemberIds.length > 0 && (
@@ -358,6 +365,28 @@ export function FeedView({
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {/* Full-Screen Photo Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-black/70 p-2 text-white hover:bg-black"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Full size family photo"
+            className="max-h-[88vh] max-w-full rounded-xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

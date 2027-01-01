@@ -60,7 +60,17 @@ export function FamilyTreeView({
       if (!map.has(g)) map.set(g, []);
       map.get(g)!.push(m);
     }
-    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+    return Array.from(map.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([gen, list]) => [
+        gen,
+        list.slice().sort((x, y) => {
+          const ax = x.birthDate || '9999';
+          const ay = y.birthDate || '9999';
+          if (ax !== ay) return ax.localeCompare(ay);
+          return x.firstName.localeCompare(y.firstName);
+        }),
+      ] as [number, FamilyMember[]]);
   }, [members, branchFilter, search]);
 
   const genShortLabel = (g: number) => {

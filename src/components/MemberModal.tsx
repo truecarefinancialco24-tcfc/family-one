@@ -26,6 +26,7 @@ export function MemberModal({
 
   const [firstName, setFirstName] = useState(editing?.firstName || '');
   const [middleName, setMiddleName] = useState(editing?.middleName || '');
+  const [suffix, setSuffix] = useState(editing?.suffix || '');
   const [maidenName, setMaidenName] = useState(editing?.maidenName || '');
   const [currentSurname, setCurrentSurname] = useState(editing?.currentSurname || '');
   const [nickname, setNickname] = useState(editing?.nickname || '');
@@ -97,6 +98,23 @@ export function MemberModal({
       return;
     }
 
+    // Duplicate member protection (warn before saving duplicate names!)
+    if (!editing) {
+      const duplicate = members.find(
+        (m) =>
+          m.firstName.trim().toLowerCase() === firstName.trim().toLowerCase() &&
+          (m.currentSurname.trim().toLowerCase() === cleanCurrent.toLowerCase() ||
+            m.maidenName.trim().toLowerCase() === cleanMaiden.toLowerCase()) &&
+          (m.suffix || '').trim().toLowerCase() === suffix.trim().toLowerCase()
+      );
+      if (duplicate) {
+        const ok = window.confirm(
+          `Possible duplicate found: "${duplicate.firstName} ${duplicate.currentSurname}${duplicate.suffix ? ' ' + duplicate.suffix : ''}" (${duplicate.bloodlineId}, Gen ${duplicate.generation}).\n\nAdd anyway?`
+        );
+        if (!ok) return;
+      }
+    }
+
     const previousNames = previousNamesText
       .split(',')
       .map((s) => s.trim())
@@ -114,6 +132,7 @@ export function MemberModal({
       {
         firstName: firstName.trim(),
         middleName: middleName.trim() || undefined,
+        suffix: suffix.trim() || undefined,
         maidenName: cleanMaiden,
         currentSurname: cleanCurrent,
         previousNames,
@@ -246,7 +265,7 @@ export function MemberModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
                   {isCeb ? 'Unang Pangalan *' : 'First Name *'}
@@ -254,13 +273,13 @@ export function MemberModal({
                 <input
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="e.g. Maria"
+                  placeholder="e.g. Ernesto"
                   className="w-full rounded-lg border border-[#2a3347] bg-[#0b0e15] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#e5b454] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {isCeb ? 'Middle Name' : 'Middle Name'}
+                  Middle Name
                 </label>
                 <input
                   value={middleName}
@@ -268,6 +287,24 @@ export function MemberModal({
                   placeholder="e.g. Santos"
                   className="w-full rounded-lg border border-[#2a3347] bg-[#0b0e15] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#e5b454] focus:outline-none"
                 />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#f3d285]">
+                  Suffix (Jr. / Sr. / III)
+                </label>
+                <select
+                  value={suffix}
+                  onChange={(e) => setSuffix(e.target.value)}
+                  className="w-full rounded-lg border border-[#e5b454]/40 bg-[#0b0e15] px-3 py-2 text-sm text-white focus:border-[#e5b454] focus:outline-none"
+                >
+                  <option value="">None</option>
+                  <option value="Jr.">Jr.</option>
+                  <option value="Sr.">Sr.</option>
+                  <option value="II">II</option>
+                  <option value="III">III</option>
+                  <option value="IV">IV</option>
+                  <option value="V">V</option>
+                </select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">

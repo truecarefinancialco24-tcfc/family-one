@@ -58,6 +58,7 @@ interface SuperAdminViewProps {
   adminPassword: string;
   superAdminPin: string;
   approvalGate: boolean;
+  initialUnlocked?: boolean;
   planPricing: PlanPricing;
   paymentAccounts: PaymentAccounts;
   upgradeRequests: UpgradeRequest[];
@@ -81,6 +82,7 @@ interface SuperAdminViewProps {
   onToggleStatus: (clanId: string) => void;
   onArchiveClan: (clanId: string) => void;
   onDeleteClan: (clanId: string) => void;
+  onDeleteMemberFromClan: (clanId: string, memberId: string) => void;
   onOpenCreateClan: () => void;
 }
 
@@ -93,6 +95,7 @@ export function SuperAdminView({
   adminPassword,
   superAdminPin,
   approvalGate,
+  initialUnlocked = false,
   planPricing,
   paymentAccounts,
   upgradeRequests,
@@ -111,10 +114,11 @@ export function SuperAdminView({
   onToggleStatus,
   onArchiveClan,
   onDeleteClan,
+  onDeleteMemberFromClan,
   onOpenCreateClan,
 }: SuperAdminViewProps) {
   const isCeb = lang === 'ceb';
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [emailInput, setEmailInput] = useState('');
   const [secretInput, setSecretInput] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
@@ -147,12 +151,41 @@ export function SuperAdminView({
   const [showPass, setShowPass] = useState(false);
   const [passNotice, setPassNotice] = useState('');
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     const secret = secretInput.trim();
-    const email = emailInput.trim().toLowerCase();
-    const matchesEmail = !email || email === adminEmail.trim().toLowerCase();
-    const matchesSecret = secret === adminPassword || secret === superAdminPin;
+    const email = (emailInput.trim() || adminEmail).toLowerCase();
+
+    try {
+      const apiRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emailOrPhone: email, password: secret }),
+      });
+      if (apiRes.status !== 404) {
+        const data = (await apiRes.json()) as {
+          ok: boolean;
+          error?: string;
+          user?: { role: string };
+        };
+        if (data.ok && data.user?.role === 'superadmin') {
+          setUnlocked(true);
+          setLoginError('');
+          setEditName(adminName);
+          setEditEmail(adminEmail);
+          return;
+        }
+        setLoginError(data.error || 'Incorrect Admin Email or Password/PIN.');
+        return;
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    const matchesEmail = email === adminEmail.trim().toLowerCase();
+    const matchesSecret =
+      (adminPassword !== '__REDACTED__' && secret === adminPassword) ||
+      (superAdminPin !== '__REDACTED__' && secret === superAdminPin);
 
     if (matchesEmail && matchesSecret) {
       setUnlocked(true);
@@ -160,11 +193,7 @@ export function SuperAdminView({
       setEditName(adminName);
       setEditEmail(adminEmail);
     } else {
-      setLoginError(
-        isCeb
-          ? 'Sayop nga Admin Email o Password/PIN.'
-          : 'Incorrect Admin Email or Password/PIN.'
-      );
+      setLoginError('Incorrect Admin Email or Password/PIN.');
     }
   };
 
@@ -206,6 +235,8 @@ export function SuperAdminView({
     const rows = clans.flatMap((c) =>
       c.db.members.map((m) => ({
         id: `${c.id}-${m.id}`,
+        clanId: c.id,
+        memberId: m.id,
         name: `${m.firstName} ${m.currentSurname}`.trim(),
         email: m.email || '',
         phone: m.phone || '',
@@ -494,6 +525,12 @@ export function SuperAdminView({
                           <p className="text-sm font-bold text-white">{clan.db.clanName}</p>
                           <p className="text-xs text-slate-300">
                             Family Admin: <strong className="text-[#f3d285]">{clan.ownerName}</strong> ({clan.ownerEmail}) · {clan.db.originPlace}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-sky-300">
+                            Plan: <strong className="uppercase">{clan.plan === 'free' ? 'BASIC (Free)' : clan.plan === 'pro' ? 'ADVANCE' : 'PRO'}</strong>
+                            {clan.paymentRef ? (
+                              <> · GCash Ref: <span className="font-mono font-bold text-white">{clan.paymentRef}</span></>
+                            ) : null}
                           </p>
                         </div>
                         <div className="flex gap-2">
@@ -892,7 +929,21 @@ export function SuperAdminView({
                         </span>
                       </td>
                       <td className="py-3 pl-2 text-right">
-                        <span className="text-[10px] text-slate-500">Synced</span>
+                        <button
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Delete ${u.name} (Gen ${u.gen}) from ${u.clanName}?`
+                              )
+                            ) {
+                              onDeleteMemberFromClan(u.clanId, u.memberId);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -8,7 +8,10 @@ interface AuthScreenProps {
   clans: ClanAccount[];
   initialMode?: 'signin' | 'signup';
   onBack?: () => void;
-  onSignIn: (emailOrPhone: string, password: string) => { ok: boolean; error?: string };
+  onSignIn: (
+    emailOrPhone: string,
+    password: string
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
   onSignUp: (payload: {
     name: string;
     emailOrPhone: string;
@@ -38,7 +41,7 @@ export function AuthScreen({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setNotice('');
@@ -49,7 +52,7 @@ export function AuthScreen({
     }
 
     if (mode === 'signin') {
-      const res = onSignIn(emailOrPhone.trim(), password);
+      const res = await onSignIn(emailOrPhone.trim(), password);
       if (!res.ok) setError(res.error || 'Invalid credentials.');
     } else {
       if (!name.trim()) {
