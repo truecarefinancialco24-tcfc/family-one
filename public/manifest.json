@@ -1,0 +1,18 @@
+{
+  "name": "FamilyOne — All-in-One Family Tree & Bloodline App",
+  "short_name": "FamilyOne",
+  "description": "All-in-One private Family Tree, Bloodline Tracer, Family Feed, Chatbox & Photo Album.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090b10",
+  "theme_color": "#e5b454",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

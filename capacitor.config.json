@@ -1,0 +1,18 @@
+{
+  "appId": "ph.familyone.app",
+  "appName": "FamilyOne",
+  "webDir": "dist",
+  "server": {
+    "url": "https://gonzales-familyone.fynx-ph.workers.dev",
+    "cleartext": false,
+    "allowNavigation": [
+      "gonzales-familyone.fynx-ph.workers.dev"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#090b10",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "appendUserAgent": "FamilyOneAndroidApp/1.0"
+  }
+}

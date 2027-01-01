@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="fo-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171d2c"/>
+      <stop offset="55%" stop-color="#0d111a"/>
+      <stop offset="100%" stop-color="#080a0f"/>
+    </linearGradient>
+    <linearGradient id="fo-gold" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fce9ad"/>
+      <stop offset="45%" stop-color="#e5b454"/>
+      <stop offset="100%" stop-color="#b27d20"/>
+    </linearGradient>
+    <radialGradient id="fo-glow" cx="64" cy="54" r="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e5b454" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#e5b454" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded app badge background -->
+  <rect width="128" height="128" rx="28" fill="url(#fo-bg)"/>
+  <circle cx="64" cy="56" r="40" fill="url(#fo-glow)"/>
+
+  <!-- Heritage Shield Crest -->
+  <path
+    d="M64 12 L104 26 V60 C104 86 85 104 64 115 C43 104 24 86 24 60 V26 Z"
+    fill="#0b0f17"
+    stroke="url(#fo-gold)"
+    stroke-width="3.5"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M64 19 L97 30.5 V59 C97 80.5 81 96 64 106.5 C47 96 31 80.5 31 59 V30.5 Z"
+    stroke="url(#fo-gold)"
+    stroke-opacity="0.32"
+    stroke-width="1.25"
+    stroke-linejoin="round"
+  />
+
+  <!-- Unity Halo Ring -->
+  <circle
+    cx="64"
+    cy="56"
+    r="22"
+    stroke="url(#fo-gold)"
+    stroke-opacity="0.28"
+    stroke-width="1.5"
+  />
+
+  <!-- Family Tree Trunk & Roots -->
+  <path
+    d="M64 42 V84"
+    stroke="url(#fo-gold)"
+    stroke-width="4.2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M64 78 C57 81 51 85 47 90 M64 78 C71 81 77 85 81 90 M54 90 H74"
+    stroke="url(#fo-gold)"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+
+  <!-- Symmetrical Generation Branches -->
+  <path
+    d="M64 66 C56 64 50 58 47 51 M64 66 C72 64 78 58 81 51"
+    stroke="url(#fo-gold)"
+    stroke-width="3.1"
+    stroke-linecap="round"
+  />
+  <path
+    d="M64 56 C59 53 56 49 54 44 M64 56 C69 53 72 49 74 44"
+    stroke="url(#fo-gold)"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Generation Nodes (Crown Ancestor + Sibling/Descendant Leaves) -->
+  <circle cx="64" cy="36" r="6.2" fill="url(#fo-gold)"/>
+  <circle cx="46.5" cy="49" r="4.6" fill="url(#fo-gold)"/>
+  <circle cx="81.5" cy="49" r="4.6" fill="url(#fo-gold)"/>
+  <circle cx="53.5" cy="41.5" r="3.2" fill="#fce9ad"/>
+  <circle cx="74.5" cy="41.5" r="3.2" fill="#fce9ad"/>
+
+  <!-- Subtle Sparkle Dot at Base -->
+  <circle cx="64" cy="96.5" r="2.2" fill="url(#fo-gold)" fill-opacity="0.85"/>
+</svg>

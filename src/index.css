@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-deep: #090b10;
+  --bg-card: #11151f;
+  --bg-elevated: #171c29;
+  --border-subtle: #232a3b;
+  --gold: #e5b454;
+  --gold-soft: #f3d285;
+}
+
+body {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-deep);
+  color: #f8fafc;
+}
+
+/* Custom sleek dark scrollbar matching ChurchOne */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090b10;
+}
+::-webkit-scrollbar-thumb {
+  background: #232836;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #e5b454;
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}

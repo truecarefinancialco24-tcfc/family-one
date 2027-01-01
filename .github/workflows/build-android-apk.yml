@@ -1,0 +1,139 @@
+name: Build FamilyOne Standalone Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'capacitor.config.json'
+      - 'public/icon.svg'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_MANAGER=$(find "$ANDROID_HOME" -name sdkmanager 2>/dev/null | head -n 1)
+          if [ -n "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Install Dependencies & Build Web Bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Install Capacitor & Asset Generator
+        run: |
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+
+      - name: Initialize Capacitor Android Project
+        run: |
+          npx cap add android
+          npx cap sync android
+          sed -i 's/versionCode 1/versionCode 10/' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.0"/' android/app/build.gradle
+
+      - name: Configure Android Permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          node -e '
+            const fs = require("fs");
+            const p = process.argv[1];
+            let xml = fs.readFileSync(p, "utf8");
+            const perms = [
+              "android.permission.CAMERA",
+              "android.permission.READ_MEDIA_IMAGES",
+              "android.permission.READ_EXTERNAL_STORAGE",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.VIBRATE"
+            ];
+            let block = "";
+            for (const perm of perms) {
+              if (!xml.includes(perm)) {
+                block += `    <uses-permission android:name="${perm}" />\n`;
+              }
+            }
+            block += `    <uses-feature android:name="android.hardware.camera" android:required="false" />\n`;
+            xml = xml.replace("<application", block + "\n    <application");
+            fs.writeFileSync(p, xml, "utf8");
+          ' "$MANIFEST"
+
+      - name: Build Release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Zipalign & Sign Release APK
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+
+          keytool -genkeypair -v \
+            -keystore familyone-release.jks \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias familyone \
+            -storepass familyone2027ph \
+            -keypass familyone2027ph \
+            -dname "CN=FamilyOne App, OU=Family Platform, O=FamilyOne, L=Philippines, C=PH"
+
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" familyone-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks familyone-release.jks \
+            --ks-key-alias familyone \
+            --ks-pass pass:familyone2027ph \
+            --key-pass pass:familyone2027ph \
+            --out FamilyOne-Android.apk \
+            familyone-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" verify FamilyOne-Android.apk
+          ls -lh FamilyOne-Android.apk
+
+      - name: Upload FamilyOne-Android.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FamilyOne-Android-APK
+          path: FamilyOne-Android.apk
+          retention-days: 90
+
+      - name: Publish FamilyOne-Android.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-android
+          name: FamilyOne Standalone Android App (v1.0.0)
+          body: |
+            ### FamilyOne — All-in-One Family Tree App (Standalone Android APK v1.0.0)
+            Direct standalone Android app — **no Google Chrome browser needed!**
+
+            **How to Install on Android:**
+            1. Download **`FamilyOne-Android.apk`** below.
+            2. Tap the downloaded file and tap **Allow from this source** if Android asks.
+            3. Tap **Install** and open **FamilyOne** directly from your Home Screen!
+          files: FamilyOne-Android.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
